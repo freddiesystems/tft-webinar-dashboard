@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TFT — Webinar Analytics Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #080c14;
+    --surface: #0d1421;
+    --surface2: #111a2e;
+    --border: rgba(255,255,255,0.06);
+    --gold: #c9a84c;
+    --gold-light: #e8c97a;
+    --gold-dim: rgba(201,168,76,0.15);
+    --teal: #2dd4bf;
+    --teal-dim: rgba(45,212,191,0.12);
+    --red: #f87171;
+    --red-dim: rgba(248,113,113,0.12);
+    --text: #e8eaf0;
+    --muted: #6b7280;
+    --subtle: #9ca3af;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Ambient glow */
+  body::before {
+    content: '';
+    position: fixed;
+    top: -200px; left: 50%;
+    transform: translateX(-50%);
+    width: 900px; height: 500px;
+    background: radial-gradient(ellipse, rgba(201,168,76,0.06) 0%, transparent 70%);
+    pointer-events: none;
+  }
+
+  .header {
+    padding: 36px 48px 28px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    position: relative;
+  }
+
+  .logo {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 28px;
+    letter-spacing: 0.08em;
+    color: var(--gold-light);
+  }
+
+  .logo span {
+    color: var(--text);
+    opacity: 0.4;
+    font-weight: 400;
+    font-size: 13px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    display: block;
+    margin-bottom: 4px;
+    font-family: 'DM Mono', monospace;
+  }
+
+  .header-meta {
+    text-align: right;
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.05em;
+    line-height: 1.8;
+  }
+
+  .header-meta strong {
+    color: var(--subtle);
+    font-weight: 500;
+  }
+
+  .webinar-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--gold-dim);
+    border: 1px solid rgba(201,168,76,0.3);
+    color: var(--gold-light);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    padding: 5px 12px;
+    border-radius: 2px;
+    margin-bottom: 6px;
+    font-family: 'DM Mono', monospace;
+  }
+
+  .webinar-badge::before {
+    content: '';
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--gold);
+  }
+
+  .grid { padding: 32px 48px; }
+
+  /* Hero stats row */
+  .hero-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 24px 26px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.2s;
+  }
+
+  .stat-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+  }
+
+  .stat-card.gold::before { background: linear-gradient(90deg, var(--gold), transparent); }
+  .stat-card.teal::before { background: linear-gradient(90deg, var(--teal), transparent); }
+  .stat-card.red::before { background: linear-gradient(90deg, var(--red), transparent); }
+  .stat-card.neutral::before { background: linear-gradient(90deg, var(--muted), transparent); }
+
+  .stat-label {
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 12px;
+  }
+
+  .stat-value {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 42px;
+    line-height: 1;
+    margin-bottom: 8px;
+  }
+
+  .stat-card.gold .stat-value { color: var(--gold-light); }
+  .stat-card.teal .stat-value { color: var(--teal); }
+  .stat-card.red .stat-value { color: var(--red); }
+  .stat-card.neutral .stat-value { color: var(--text); }
+
+  .stat-sub {
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .stat-sub em {
+    color: var(--subtle);
+    font-style: normal;
+    font-weight: 500;
+  }
+
+  /* Second row */
+  .second-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+
+  /* Charts row */
+  .charts-row {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+
+  .bottom-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 24px 26px;
+  }
+
+  .panel-title {
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .panel-title-accent {
+    width: 20px; height: 1px;
+    background: var(--gold);
+    display: inline-block;
+    margin-right: 8px;
+    vertical-align: middle;
+  }
+
+  /* Bar chart */
+  .bar-chart {
+    display: flex;
+    align-items: flex-end;
+    gap: 6px;
+    height: 130px;
+    padding-bottom: 28px;
+    position: relative;
+  }
+
+  .bar-chart::after {
+    content: '';
+    position: absolute;
+    bottom: 28px; left: 0; right: 0;
+    height: 1px;
+    background: var(--border);
+  }
+
+  .bar-group {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    height: 100%;
+    justify-content: flex-end;
+  }
+
+  .bar-stack {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+  }
+
+  .bar {
+    width: 100%;
+    min-height: 2px;
+    border-radius: 1px 1px 0 0;
+    transition: opacity 0.2s;
+    position: relative;
+  }
+
+  .bar-a { background: var(--teal); opacity: 0.85; }
+  .bar-b { background: var(--red); opacity: 0.7; }
+
+  .bar-label {
+    font-size: 9px;
+    color: var(--muted);
+    margin-top: 6px;
+    white-space: nowrap;
+  }
+
+  /* Donut */
+  .donut-wrap {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+  }
+
+  .donut-svg { flex-shrink: 0; }
+
+  .donut-legend { flex: 1; }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+    font-size: 11px;
+    color: var(--subtle);
+  }
+
+  .legend-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .legend-val {
+    margin-left: auto;
+    color: var(--text);
+    font-weight: 500;
+  }
+
+  /* Horizontal bar */
+  .h-bar-list { }
+
+  .h-bar-item {
+    margin-bottom: 12px;
+  }
+
+  .h-bar-meta {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    margin-bottom: 5px;
+    color: var(--subtle);
+  }
+
+  .h-bar-meta span:last-child { color: var(--text); }
+
+  .h-bar-track {
+    height: 4px;
+    background: rgba(255,255,255,0.05);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+
+  .h-bar-fill {
+    height: 100%;
+    border-radius: 2px;
+    background: linear-gradient(90deg, var(--gold), var(--gold-light));
+  }
+
+  /* Mini stat */
+  .mini-stat {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 12px;
+  }
+
+  .mini-stat:last-child { border-bottom: none; }
+
+  .mini-stat-label { color: var(--muted); }
+  .mini-stat-val { 
+    color: var(--text); 
+    font-weight: 500;
+  }
+
+  .mini-stat-val.gold { color: var(--gold-light); }
+  .mini-stat-val.teal { color: var(--teal); }
+  .mini-stat-val.red { color: var(--red); }
+
+  /* Rate ring */
+  .rate-ring-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    padding: 10px 0;
+  }
+
+  .rate-ring-val {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 36px;
+    color: var(--teal);
+    margin-top: 12px;
+  }
+
+  .rate-ring-label {
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+
+  /* UTM table */
+  .utm-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    padding: 9px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 11px;
+  }
+  .utm-row:last-child { border-bottom: none; }
+  .utm-pill {
+    background: var(--gold-dim);
+    border: 1px solid rgba(201,168,76,0.2);
+    color: var(--gold-light);
+    font-size: 9px;
+    padding: 2px 7px;
+    border-radius: 1px;
+    white-space: nowrap;
+    letter-spacing: 0.05em;
+    flex-shrink: 0;
+  }
+  .utm-name { color: var(--subtle); flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .utm-count { color: var(--text); font-weight: 500; flex-shrink: 0; }
+
+  /* footer */
+  .dash-footer {
+    border-top: 1px solid var(--border);
+    padding: 16px 48px;
+    display: flex;
+    justify-content: space-between;
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 0.05em;
+  }
+
+  /* Animation */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .stat-card, .panel {
+    animation: fadeUp 0.5s ease both;
+  }
+
+  .hero-row .stat-card:nth-child(1) { animation-delay: 0.05s; }
+  .hero-row .stat-card:nth-child(2) { animation-delay: 0.1s; }
+  .hero-row .stat-card:nth-child(3) { animation-delay: 0.15s; }
+  .hero-row .stat-card:nth-child(4) { animation-delay: 0.2s; }
+
+  /* Progress ring SVG text */
+  .center-label {
+    font-family: 'Syne', sans-serif;
+    font-size: 18px;
+    font-weight: 800;
+    fill: var(--teal);
+  }
+  .center-sub {
+    font-size: 8px;
+    fill: var(--muted);
+    font-family: 'DM Mono', monospace;
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="logo">
+    <span>Webinar Intelligence</span>
+    TFT
+  </div>
+  <div class="header-meta">
+    <div class="webinar-badge">FlowState Trading Blueprint</div>
+    <div><strong>Session</strong> — Sun, 22 Mar 2026 · 02:00 PM</div>
+    <div><strong>Report Generated</strong> — Apr 06, 2026</div>
+  </div>
+</div>
+
+<div class="grid">
+
+  <!-- HERO ROW -->
+  <div class="hero-row">
+    <div class="stat-card neutral">
+      <div class="stat-label">Total Registrants</div>
+      <div class="stat-value">340</div>
+      <div class="stat-sub">Complete audience size</div>
+    </div>
+    <div class="stat-card teal">
+      <div class="stat-label">Attended Live</div>
+      <div class="stat-value">182</div>
+      <div class="stat-sub"><em>53.5%</em> of registrants</div>
+    </div>
+    <div class="stat-card red">
+      <div class="stat-label">No-Shows</div>
+      <div class="stat-value">158</div>
+      <div class="stat-sub"><em>46.5%</em> of registrants</div>
+    </div>
+    <div class="stat-card gold">
+      <div class="stat-label">Show-Up Rate</div>
+      <div class="stat-value">53.5%</div>
+      <div class="stat-sub">Industry avg ≈ 40–50%</div>
+    </div>
+  </div>
+
+  <!-- SECOND ROW -->
+  <div class="second-row">
+
+    <!-- Subscription rate -->
+    <div class="panel">
+      <div class="panel-title"><span><span class="panel-title-accent"></span>Engagement Snapshot</span></div>
+      <div class="mini-stat">
+        <span class="mini-stat-label">Subscribed to List</span>
+        <span class="mini-stat-val gold">333 / 340</span>
+      </div>
+      <div class="mini-stat">
+        <span class="mini-stat-label">Subscription Rate</span>
+        <span class="mini-stat-val gold">97.9%</span>
+      </div>
+      <div class="mini-stat">
+        <span class="mini-stat-label">Replay Watched (Attended)</span>
+        <span class="mini-stat-val teal">5</span>
+      </div>
+      <div class="mini-stat">
+        <span class="mini-stat-label">Replay Watched (No-Show)</span>
+        <span class="mini-stat-val teal">14</span>
+      </div>
+      <div class="mini-stat">
+        <span class="mini-stat-label">Total Replay Viewers</span>
+        <span class="mini-stat-val teal">19</span>
+      </div>
+      <div class="mini-stat">
+        <span class="mini-stat-label">Replay Rate (No-Show)</span>
+        <span class="mini-stat-val">8.9%</span>
+      </div>
+    </div>
+
+    <!-- Live room time -->
+    <div class="panel">
+      <div class="panel-title"><span><span class="panel-title-accent"></span>Live Room Metrics</span></div>
+      <div class="mini-stat">
+        <span class="mini-stat-label">Avg Time in Live Room</span>
+        <span class="mini-stat-val gold">1h 08m</span>
+      </div>
+      <div class="mini-stat">
+        <span class="mini-stat-label">Max Time in Live Room</span>
+        <span class="mini-stat-val">1h 45m</span>
+      </div>
+      <div class="mini-stat">
+        <span class="mini-stat-label">Joined at 2:xx PM</span>
+        <span class="mini-stat-val teal">167 (91.8%)</span>
+      </div>
+      <div class="mini-stat">
+        <span class="mini-stat-label">Joined at 3:xx PM</span>
+        <span class="mini-stat-val">14 (7.7%)</span>
+      </div>
+      <div class="mini-stat">
+        <span class="mini-stat-label">Joined at 4:xx PM</span>
+        <span class="mini-stat-val">1 (0.5%)</span>
+      </div>
+      <div class="mini-stat">
+        <span class="mini-stat-label">Live Purchases</span>
+        <span class="mini-stat-val red">0</span>
+      </div>
+    </div>
+
+    <!-- Show up rate ring -->
+    <div class="panel">
+      <div class="panel-title"><span><span class="panel-title-accent"></span>Attendance Overview</span></div>
+      <div class="rate-ring-wrap">
+        <svg width="140" height="140" viewBox="0 0 140 140" class="donut-svg">
+          <!-- background ring -->
+          <circle cx="70" cy="70" r="56" fill="none" stroke="rgba(255,255,255,0.05)" stroke-width="12"/>
+          <!-- attended arc: 53.5% of 352 = 188.1 -->
+          <circle cx="70" cy="70" r="56" fill="none" stroke="#2dd4bf" stroke-width="12"
+            stroke-dasharray="188.1 351.9" stroke-dashoffset="88" stroke-linecap="butt"
+            style="transform:rotate(-90deg);transform-origin:70px 70px;opacity:0.9"/>
+          <!-- no-show arc: 46.5% of 352 = 163.7 -->
+          <circle cx="70" cy="70" r="56" fill="none" stroke="#f87171" stroke-width="12"
+            stroke-dasharray="163.7 351.9" stroke-dashoffset="-100.2" stroke-linecap="butt"
+            style="transform:rotate(-90deg);transform-origin:70px 70px;opacity:0.7"/>
+          <text x="70" y="66" text-anchor="middle" class="center-label">53.5%</text>
+          <text x="70" y="82" text-anchor="middle" class="center-sub">SHOW-UP RATE</text>
+        </svg>
+        <div style="display:flex;gap:20px;margin-top:12px;">
+          <div class="legend-item" style="margin:0">
+            <div class="legend-dot" style="background:var(--teal)"></div>
+            <span style="font-size:11px;color:var(--subtle)">Attended</span>
+            <span class="legend-val" style="margin-left:6px">182</span>
+          </div>
+          <div class="legend-item" style="margin:0">
+            <div class="legend-dot" style="background:var(--red)"></div>
+            <span style="font-size:11px;color:var(--subtle)">No-Show</span>
+            <span class="legend-val" style="margin-left:6px">158</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CHARTS ROW -->
+  <div class="charts-row">
+
+    <!-- Registration timeline -->
+    <div class="panel">
+      <div class="panel-title">
+        <span><span class="panel-title-accent"></span>Registrations by Day</span>
+        <span style="font-size:9px;display:flex;gap:12px">
+          <span style="color:var(--teal)">■ Attended</span>
+          <span style="color:var(--red)">■ No-Show</span>
+        </span>
+      </div>
+      <!-- data: days ['Mar 15','Mar 16','Mar 17','Mar 18','Mar 19','Mar 20','Mar 21','Mar 22','Mar 23']
+           att:   [7,17,26,23,20,12,12,65,0]
+           no:    [4,15,31,33,19,21,7,26,2] -->
+      <div class="bar-chart" id="regChart"></div>
+      <script>
+        const days = ['Mar 15','Mar 16','Mar 17','Mar 18','Mar 19','Mar 20','Mar 21','Mar 22','Mar 23'];
+        const attVals = [7,17,26,23,20,12,12,65,0];
+        const noVals  = [4,15,31,33,19,21,7,26,2];
+        const maxVal = Math.max(...attVals.map((a,i)=>a+noVals[i]));
+        const chartH = 102;
+        const chart = document.getElementById('regChart');
+        days.forEach((d,i)=>{
+          const total = attVals[i]+noVals[i];
+          const aH = Math.max((attVals[i]/maxVal)*chartH, attVals[i]?2:0);
+          const nH = Math.max((noVals[i]/maxVal)*chartH, noVals[i]?2:0);
+          const group = document.createElement('div');
+          group.className = 'bar-group';
+          group.innerHTML = `
+            <div class="bar-stack">
+              <div class="bar bar-a" style="height:${aH}px" title="Attended: ${attVals[i]}"></div>
+              <div class="bar bar-b" style="height:${nH}px" title="No-Show: ${noVals[i]}"></div>
+            </div>
+            <div class="bar-label">${d.replace('Mar ','')}</div>
+          `;
+          chart.appendChild(group);
+        });
+      </script>
+      <div style="margin-top:12px;font-size:11px;color:var(--muted);border-top:1px solid var(--border);padding-top:12px">
+        Peak registration day: <span style="color:var(--gold-light)">Mar 22 (91 registrants)</span> — day of the webinar
+      </div>
+    </div>
+
+    <!-- Geo breakdown -->
+    <div class="panel">
+      <div class="panel-title"><span><span class="panel-title-accent"></span>Audience by Region</span></div>
+      <div class="h-bar-list">
+        <!-- +1 US/Canada: 196/340 = 57.6% -->
+        <div class="h-bar-item">
+          <div class="h-bar-meta"><span>🇺🇸 US / Canada (+1)</span><span>196</span></div>
+          <div class="h-bar-track"><div class="h-bar-fill" style="width:57.6%"></div></div>
+        </div>
+        <!-- +359 Bulgaria: 20 = 5.9% -->
+        <div class="h-bar-item">
+          <div class="h-bar-meta"><span>🇧🇬 Bulgaria (+359)</span><span>20</span></div>
+          <div class="h-bar-track"><div class="h-bar-fill" style="width:5.9%"></div></div>
+        </div>
+        <!-- +44 UK: 18 = 5.3% -->
+        <div class="h-bar-item">
+          <div class="h-bar-meta"><span>🇬🇧 United Kingdom (+44)</span><span>18</span></div>
+          <div class="h-bar-track"><div class="h-bar-fill" style="width:5.3%"></div></div>
+        </div>
+        <!-- +49 Germany: 15 = 4.4% -->
+        <div class="h-bar-item">
+          <div class="h-bar-meta"><span>🇩🇪 Germany (+49)</span><span>15</span></div>
+          <div class="h-bar-track"><div class="h-bar-fill" style="width:4.4%"></div></div>
+        </div>
+        <!-- +27 South Africa: 11 = 3.2% -->
+        <div class="h-bar-item">
+          <div class="h-bar-meta"><span>🇿🇦 South Africa (+27)</span><span>11</span></div>
+          <div class="h-bar-track"><div class="h-bar-fill" style="width:3.2%"></div></div>
+        </div>
+        <!-- +48 Poland: 5 = 1.5% -->
+        <div class="h-bar-item">
+          <div class="h-bar-meta"><span>🇵🇱 Poland (+48)</span><span>5</span></div>
+          <div class="h-bar-track"><div class="h-bar-fill" style="width:1.5%"></div></div>
+        </div>
+        <!-- +91 India: 4 = 1.2% -->
+        <div class="h-bar-item">
+          <div class="h-bar-meta"><span>🇮🇳 India (+91)</span><span>4</span></div>
+          <div class="h-bar-track"><div class="h-bar-fill" style="width:1.2%"></div></div>
+        </div>
+        <!-- +972 Israel: 3 = 0.9% -->
+        <div class="h-bar-item">
+          <div class="h-bar-meta"><span>🇮🇱 Israel (+972)</span><span>3</span></div>
+          <div class="h-bar-track"><div class="h-bar-fill" style="width:0.9%"></div></div>
+        </div>
+      </div>
+      <div style="margin-top:8px;font-size:10px;color:var(--muted);border-top:1px solid var(--border);padding-top:10px">Based on phone country code · 8+ regions represented</div>
+    </div>
+
+  </div>
+
+  <!-- BOTTOM ROW -->
+  <div class="bottom-row">
+
+    <!-- UTM attribution -->
+    <div class="panel">
+      <div class="panel-title"><span><span class="panel-title-accent"></span>UTM Attribution</span></div>
+      <div class="mini-stat">
+        <span class="mini-stat-label">Source</span>
+        <span class="mini-stat-val gold">ConvertKit</span>
+      </div>
+      <div class="mini-stat">
+        <span class="mini-stat-label">Medium</span>
+        <span class="mini-stat-val gold">Email</span>
+      </div>
+      <div class="mini-stat">
+        <span class="mini-stat-label">Tracked via UTM</span>
+        <span class="mini-stat-val">23 / 340</span>
+      </div>
+      <div class="mini-stat">
+        <span class="mini-stat-label">Attribution Rate</span>
+        <span class="mini-stat-val">6.8%</span>
+      </div>
+      <div style="margin-top:14px;font-size:10px;letter-spacing:0.1em;text-transform:uppercase;color:var(--muted);margin-bottom:8px">Top Campaigns</div>
+      <div class="utm-row">
+        <div class="utm-pill">EMAIL</div>
+        <div class="utm-name">Going live in 10 minutes</div>
+        <div class="utm-count">10</div>
+      </div>
+      <div class="utm-row">
+        <div class="utm-pill">EMAIL</div>
+        <div class="utm-name">We're Live!</div>
+        <div class="utm-count">4</div>
+      </div>
+      <div class="utm-row">
+        <div class="utm-pill">EMAIL</div>
+        <div class="utm-name">Live in 30 minutes</div>
+        <div class="utm-count">4</div>
+      </div>
+      <div class="utm-row">
+        <div class="utm-pill">EMAIL</div>
+        <div class="utm-name">Don't Miss Out — Just Started</div>
+        <div class="utm-count">2</div>
+      </div>
+      <div class="utm-row">
+        <div class="utm-pill">EMAIL</div>
+        <div class="utm-name">You're In (Confirmation)</div>
+        <div class="utm-count">2</div>
+      </div>
+    </div>
+
+    <!-- Replay & retention -->
+    <div class="panel">
+      <div class="panel-title"><span><span class="panel-title-accent"></span>Replay Engagement</span></div>
+
+      <div style="margin-bottom:18px">
+        <div style="font-size:11px;color:var(--muted);margin-bottom:10px">Replay viewers from attendees</div>
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px">
+          <div style="flex:1;height:6px;background:rgba(255,255,255,0.05);border-radius:3px;overflow:hidden">
+            <div style="width:2.75%;height:100%;background:var(--teal);border-radius:3px"></div>
+          </div>
+          <span style="font-size:12px;color:var(--teal);width:40px;text-align:right">2.7%</span>
+        </div>
+        <div style="font-size:10px;color:var(--muted)">5 of 182 attendees rewatched</div>
+      </div>
+
+      <div style="margin-bottom:18px">
+        <div style="font-size:11px;color:var(--muted);margin-bottom:10px">Replay viewers from no-shows</div>
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px">
+          <div style="flex:1;height:6px;background:rgba(255,255,255,0.05);border-radius:3px;overflow:hidden">
+            <div style="width:8.86%;height:100%;background:var(--gold);border-radius:3px"></div>
+          </div>
+          <span style="font-size:12px;color:var(--gold-light);width:40px;text-align:right">8.9%</span>
+        </div>
+        <div style="font-size:10px;color:var(--muted)">14 of 158 no-shows caught the replay</div>
+      </div>
+
+      <div style="border-top:1px solid var(--border);padding-top:14px">
+        <div class="mini-stat">
+          <span class="mini-stat-label">Total Replay Views</span>
+          <span class="mini-stat-val teal">19</span>
+        </div>
+        <div class="mini-stat">
+          <span class="mini-stat-label">Combined Reach Rate</span>
+          <span class="mini-stat-val gold">59.1%</span>
+        </div>
+        <div style="font-size:10px;color:var(--muted);margin-top:8px">Live 182 + Replay-only 14 = <span style="color:var(--text)">196 total reached</span></div>
+      </div>
+    </div>
+
+    <!-- Registrant quality -->
+    <div class="panel">
+      <div class="panel-title"><span><span class="panel-title-accent"></span>Registrant Quality</span></div>
+      <div class="mini-stat">
+        <span class="mini-stat-label">Registration Window</span>
+        <span class="mini-stat-val">8 days</span>
+      </div>
+      <div class="mini-stat">
+        <span class="mini-stat-label">First Registration</span>
+        <span class="mini-stat-val">Mar 15</span>
+      </div>
+      <div class="mini-stat">
+        <span class="mini-stat-label">Last Registration</span>
+        <span class="mini-stat-val">Mar 23</span>
+      </div>
+      <div class="mini-stat">
+        <span class="mini-stat-label">Same-Day Registrants</span>
+        <span class="mini-stat-val gold">91 (26.8%)</span>
+      </div>
+      <div class="mini-stat">
+        <span class="mini-stat-label">Same-Day Show Rate</span>
+        <span class="mini-stat-val teal">71.4%</span>
+      </div>
+      <div class="mini-stat">
+        <span class="mini-stat-label">List Subscription Rate</span>
+        <span class="mini-stat-val gold">97.9%</span>
+      </div>
+      <div class="mini-stat">
+        <span class="mini-stat-label">Unsubscribed / Opted Out</span>
+        <span class="mini-stat-val red">7</span>
+      </div>
+      <div class="mini-stat">
+        <span class="mini-stat-label">Countries Represented</span>
+        <span class="mini-stat-val">8+</span>
+      </div>
+    </div>
+
+  </div>
+
+</div>
+
+<div class="dash-footer">
+  <span>TFT · Webinar Intelligence Dashboard · FlowState Trading Blueprint</span>
+  <span>Data Source: WebinarJam Export · 340 registrants · 22 Mar 2026</span>
+</div>
+
+</body>
+</html>
