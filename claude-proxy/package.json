@@ -1,0 +1,13 @@
+{
+  "name": "claude-proxy",
+  "version": "1.0.0",
+  "description": "Tiny HTTP wrapper around the Claude Code CLI so tools like n8n can use Claude on a subscription login instead of an API key.",
+  "type": "module",
+  "main": "claude-proxy.mjs",
+  "scripts": {
+    "start": "node claude-proxy.mjs"
+  },
+  "dependencies": {
+    "express": "^4.19.2"
+  }
+}
